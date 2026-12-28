@@ -1,0 +1,320 @@
+# 在本目录先用 java InitEnv.java 生成 .env，按需修改后执行 docker compose up -d --wait，
+# 命令会等到各服务健康检查通过后才返回。RocketMQ 的 Topic 和消费者组由 rocketmq-init 自动创建。
+# MySQL 首次启动会导入 sql/，并由 sql/zz_users.sh 为 Nacos、XXL-JOB、应用创建只能访问各自库的账号。
+# 管理界面（phpMyAdmin、Redis Commander、RocketMQ Dashboard）属于 tools profile，默认不启动：
+#   docker compose --profile tools up -d --wait    （或在 .env 中设置 COMPOSE_PROFILES=tools）
+#   停止时同样要带上 --profile tools，否则 docker compose down 会留下这三个容器。
+# 容器名、数据卷名以 .env 中的 COMPOSE_PROJECT_NAME 为前缀，多个工程的环境可以同时存在。
+# 所有端口只绑定 127.0.0.1，局域网内其他机器无法访问；同时运行多个工程时需错开端口。
+# MySQL 数据保存在命名卷 mysql-data 中（docker compose down 不会删除，down -v 会删除）。
+# 修改 .env 中的 MySQL 账号密码后需重新执行：docker compose exec mysql sh -c 'sh /docker-entrypoint-initdb.d/zz_users.sh'
+#
+#
+# Nacos 控制台:       http://localhost:8082/ (nacos/nacos)，客户端使用 8848
+# XXL-JOB:            http://localhost:9090/xxl-job-admin (admin/123456)
+# RocketMQ Dashboard: http://localhost:8080/ (账号见 rocketmq/data/console/store/users.properties)
+# phpMyAdmin:         http://localhost:8899/
+# Redis Commander:    http://localhost:8081/ (账号见 .env)
+
+# 所有服务共用的日志轮转，避免容器日志无限增长。
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+# 常驻服务的公共配置；一次性的 *-init 服务只使用 logging，不能自动重启。
+x-service: &service
+  restart: unless-stopped
+  logging: *logging
+
+services:
+  nacos:
+    <<: *service
+    image: nacos/nacos-server:v3.1.1
+    ports:
+      - "127.0.0.1:8082:8080"
+      - "127.0.0.1:8848:8848"
+      - "127.0.0.1:9848:9848"
+    environment:
+      # 时区由镜像的 TIME_ZONE（默认 Asia/Shanghai）设置。
+      PREFER_HOST_MODE: hostname
+      MODE: standalone
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_DB_NAME: nacos_config
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_USER: ${NACOS_DB_USER:?请先执行 java InitEnv.java 生成 .env}
+      MYSQL_SERVICE_PASSWORD: ${NACOS_DB_PASSWORD:?请先执行 java InitEnv.java 生成 .env}
+      MYSQL_SERVICE_DB_PARAM: "characterEncoding=utf8&connectTimeout=1000&socketTimeout=3000&autoReconnect=true&useSSL=false&allowPublicKeyRetrieval=true"
+      NACOS_AUTH_IDENTITY_KEY: ${NACOS_AUTH_IDENTITY_KEY:?请先执行 java InitEnv.java 生成 .env}
+      NACOS_AUTH_IDENTITY_VALUE: ${NACOS_AUTH_IDENTITY_VALUE:?请先执行 java InitEnv.java 生成 .env}
+      NACOS_AUTH_TOKEN: ${NACOS_AUTH_TOKEN:?请先执行 java InitEnv.java 生成 .env}
+      # 镜像默认堆 1g，本地开发调小；容器内存上限需留出元空间、线程栈等堆外内存。
+      JVM_XMS: 256m
+      JVM_XMX: 512m
+      JVM_XMN: 128m
+    networks:
+      - my-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:8848/nacos/v3/admin/core/state/readiness"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 1G
+
+  xxl-job-admin:
+    <<: *service
+    image: xuxueli/xxl-job-admin:3.5.0
+    platform: linux/amd64
+    depends_on:
+      mysql:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./data/logs:/data/applogs
+      - ./data/xxl-job/:/xxl-job
+    environment:
+      # 时区由镜像的 TZ（默认 PRC）设置。
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/xxl_job?characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true"
+      SPRING_DATASOURCE_USERNAME: ${XXL_JOB_DB_USER:?请先执行 java InitEnv.java 生成 .env}
+      SPRING_DATASOURCE_PASSWORD: ${XXL_JOB_DB_PASSWORD:?请先执行 java InitEnv.java 生成 .env}
+      SERVER_SERVLET_CONTEXT_PATH: /xxl-job-admin
+      SERVER_PORT: 9090
+      JAVA_OPTS: "-Xms128m -Xmx256m"
+    networks:
+      - my-network
+    healthcheck:
+      test: ["CMD", "curl", "-fs", "-o", "/dev/null", "http://localhost:9090/xxl-job-admin/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # 兼容旧数据卷中的 mysql_native_password 账户。
+  mysql:
+    <<: *service
+    image: mysql:8.4.13.1
+    command: --mysql-native-password=ON
+    environment:
+      TZ: Asia/Shanghai
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?请先执行 java InitEnv.java 生成 .env}
+      # 应用账号由镜像创建，sql/zz_users.sh 授予其业务库权限。
+      MYSQL_USER: ${APP_DB_USER:?请先执行 java InitEnv.java 生成 .env}
+      MYSQL_PASSWORD: ${APP_DB_PASSWORD:?请先执行 java InitEnv.java 生成 .env}
+      # 以下变量供 sql/zz_users.sh 创建中间件账号。
+      NACOS_DB_USER: ${NACOS_DB_USER}
+      NACOS_DB_PASSWORD: ${NACOS_DB_PASSWORD}
+      XXL_JOB_DB_USER: ${XXL_JOB_DB_USER}
+      XXL_JOB_DB_PASSWORD: ${XXL_JOB_DB_PASSWORD}
+    networks:
+      - my-network
+    ports:
+      - "127.0.0.1:${APP_DB_PORT:-13306}:3306"
+    volumes:
+      - mysql-data:/var/lib/mysql
+      - ./sql:/docker-entrypoint-initdb.d:ro
+      - ./migrations:/migrations:ro
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -h 127.0.0.1 -uroot -e "SELECT 1"']
+      interval: 5s
+      timeout: 10s
+      retries: 10
+      start_period: 15s
+    deploy:
+      resources:
+        limits:
+          cpus: '1.00'
+          memory: 512M
+
+  redis:
+    <<: *service
+    image: redis:7.4.12
+    user: redis
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    volumes:
+      - ./redis:/usr/local/etc/redis:ro
+    command: ["sh", "/usr/local/etc/redis/start.sh"]
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+    environment:
+      TZ: Asia/Shanghai
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请在 .env 中设置 Redis 应用密码}
+      REDIS_ADMIN_PASSWORD: ${REDIS_ADMIN_PASSWORD:?请在 .env 中设置 Redis 管理工具连接密码}
+    networks:
+      - my-network
+    healthcheck:
+      test: ["CMD-SHELL", 'REDISCLI_AUTH="$$REDIS_PASSWORD" redis-cli --user app --raw ping | grep -qx PONG']
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  rocketmq-namesrv:
+    <<: *service
+    image: apache/rocketmq:5.3.1
+    command: sh mqnamesrv
+    environment:
+      TZ: Asia/Shanghai
+      # 替换启动脚本默认的 1g 堆。
+      HEAP_OPTS: "-Xms256m -Xmx256m -Xmn128m"
+    ports:
+      - "127.0.0.1:9876:9876"
+    networks:
+      - my-network
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/9876"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  # 官方 Broker 以 UID 3000 运行，需要能够写入宿主机上的消息存储目录。
+  rocketmq-store-init:
+    image: alpine:3.18.2
+    logging: *logging
+    command: ["chown", "-R", "3000:3000", "/store"]
+    volumes:
+      - ./rocketmq/data/rocketmq/store:/store
+
+  # Broker 通告 127.0.0.1（见 broker.conf 的 brokerIP1），只有宿主机上运行的应用能连上。
+  rocketmq:
+    <<: *service
+    image: apache/rocketmq:5.3.1
+    command: sh mqbroker -c /etc/rocketmq/broker.conf
+    depends_on:
+      rocketmq-namesrv:
+        condition: service_healthy
+      rocketmq-store-init:
+        condition: service_completed_successfully
+    ports:
+      # 8080 是 rocketmq-dashboard 的端口，Dashboard 共享本服务网络，所以在这里发布。
+      - "127.0.0.1:8080:8082"
+      - "127.0.0.1:10909:10909"
+      - "127.0.0.1:10911:10911"
+      - "127.0.0.1:10912:10912"
+    volumes:
+      - ./rocketmq/data/rocketmq/conf/broker.conf:/etc/rocketmq/broker.conf:ro
+      - ./rocketmq/data/rocketmq/store:/home/app/data/rocketmq/store
+    environment:
+      TZ: Asia/Shanghai
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+      # 替换启动脚本默认的 2g 堆和 1g 直接内存（脚本开启了 AlwaysPreTouch，堆会在启动时全部占用）。
+      HEAP_OPTS: "-Xms512m -Xmx512m -Xmn256m -XX:MaxDirectMemorySize=256m"
+    networks:
+      - my-network
+    healthcheck:
+      test: ["CMD", "bash", "-c", "</dev/tcp/127.0.0.1/10911"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 15s
+    # 堆 512m + 直接内存 256m + 元空间、线程栈等，需留足余量。
+    deploy:
+      resources:
+        limits:
+          memory: 1536M
+
+  # 等待 Broker 注册后自动创建应用使用的 Topic 和消费者组（可重复执行），多个名称用空格分隔。
+  # 与 Dashboard 一样共享 Broker 网络，才能连上其通告的 127.0.0.1:10911。
+  # 注意 up --wait 不会因本服务失败而报错，可用 docker compose logs rocketmq-init 查看结果。
+  rocketmq-init:
+    image: apache/rocketmq:5.3.1
+    logging: *logging
+    command: ["bash", "/init.sh"]
+    network_mode: service:rocketmq
+    depends_on:
+      rocketmq:
+        condition: service_healthy
+    volumes:
+      - ./rocketmq/init.sh:/init.sh:ro
+    environment:
+      NAMESRV_ADDR: rocketmq-namesrv:9876
+      ROCKETMQ_CLUSTER: DefaultCluster
+      ROCKETMQ_TOPICS: test-mq
+      ROCKETMQ_GROUPS: test-group
+
+  # ---------- 管理界面（tools profile） ----------
+
+  # https://hub.docker.com/_/phpmyadmin
+  phpmyadmin:
+    <<: *service
+    image: phpmyadmin:5.2.3
+    profiles: ["tools"]
+    ports:
+      - "127.0.0.1:8899:80"
+    environment:
+      TZ: Asia/Shanghai
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+    networks:
+      - my-network
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  # https://github.com/joeferner/redis-commander
+  redis-admin:
+    <<: *service
+    image: ghcr.nju.edu.cn/joeferner/redis-commander:0.9.1
+    profiles: ["tools"]
+    ports:
+      - "127.0.0.1:8081:8081"
+    environment:
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_USERNAME: commander
+      REDIS_PASSWORD: ${REDIS_ADMIN_PASSWORD:?请在 .env 中设置 Redis 管理工具连接密码}
+      HTTP_USER: ${REDIS_COMMANDER_USER:?请先执行 java InitEnv.java 生成 .env}
+      HTTP_PASSWORD: ${REDIS_COMMANDER_PASSWORD:?请先执行 java InitEnv.java 生成 .env}
+    networks:
+      - my-network
+    depends_on:
+      redis:
+        condition: service_healthy
+
+  # Broker 向宿主机客户端通告 127.0.0.1，Dashboard 共享其网络以访问同一地址。
+  rocketmq-dashboard:
+    <<: *service
+    image: apacherocketmq/rocketmq-dashboard:2.1.0
+    profiles: ["tools"]
+    network_mode: service:rocketmq
+    depends_on:
+      rocketmq:
+        condition: service_healthy
+    environment:
+      TZ: Asia/Shanghai
+      ROCKETMQ_CONFIG_NAMESRVADDRS: rocketmq-namesrv:9876
+      ROCKETMQ_CONFIG_LOGINREQUIRED: "true"
+      JAVA_OPTS: "-Xms128m -Xmx256m"
+    volumes:
+      - ./rocketmq/data/console/store:/tmp/rocketmq-console/data
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+volumes:
+  mysql-data:
+
+networks:
+  my-network:
+    driver: bridge

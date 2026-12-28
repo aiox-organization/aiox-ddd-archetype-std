@@ -1,0 +1,94 @@
+server:
+  port: 8091
+
+# 线程池配置
+thread:
+  pool:
+    executor:
+      config:
+        core-pool-size: 20
+        max-pool-size: 50
+        # 空闲线程存活时间，单位：秒
+        keep-alive-time: 5
+        block-queue-size: 5000
+        policy: CallerRunsPolicy
+
+# 数据库配置 - sharding-jdbc 分库分表
+# 连接参数见 sharding/sharding-jdbc-prod.yaml，从环境变量读取。APP_DB_PORT 默认 3306，其余必须设置
+spring:
+  datasource:
+    driver-class-name: org.apache.shardingsphere.driver.ShardingSphereDriver
+    url: jdbc:shardingsphere:classpath:sharding/sharding-jdbc-prod.yaml?placeholder-type=system_props
+
+# 缺少时启动失败，见 ShardingPropertiesPostProcessor
+app:
+  sharding:
+    required-properties: APP_DB_HOST,APP_DB_USER,APP_DB_PASSWORD
+
+mybatis:
+  mapper-locations: classpath:/mybatis/mapper/*.xml
+  config-location:  classpath:/mybatis/config/mybatis-config.xml
+
+# Redis
+redis:
+  sdk:
+    config:
+      host: ${REDIS_HOST:127.0.0.1}
+      port: ${REDIS_PORT:6379}
+      username: ${REDIS_USERNAME:app}
+      password: ${REDIS_PASSWORD:}
+      pool-size: 10
+      min-idle-size: 5
+      idle-timeout: 30000
+      connect-timeout: 5000
+      retry-attempts: 3
+      retry-interval: 1000
+      ping-interval: 60000
+      keep-alive: true
+
+# Dubbo
+dubbo:
+  application:
+    name: "@project.parent.artifactId@"
+    version: 1.0.0
+  registry:
+    id: nacos-registry
+    address: nacos://${NACOS_ADDR:127.0.0.1:8848}
+  protocol:
+    name: dubbo
+    port: -1
+
+# RocketMQ
+rocketmq:
+  name-server: ${ROCKETMQ_NAME_SERVER:127.0.0.1:9876}
+  consumer:
+    group: test-group
+    pull-batch-size: 10
+  producer:
+    group: test-group
+    sendMessageTimeout: 10000
+    retryTimesWhenSendFailed: 2
+    retryTimesWhenSendAsyncFailed: 2
+    maxMessageSize: 4096
+    compressMessageBodyThreshold: 4096
+    retryNextServer: false
+
+# xxl-job
+xxl:
+  job:
+    accessToken: ${XXL_JOB_ACCESS_TOKEN:default_token}
+    admin:
+      addresses: ${XXL_JOB_ADMIN_ADDRESSES:http://localhost:9090/xxl-job-admin}
+    executor:
+      address:
+      appname: xxl-job-executor-sample
+      ip:
+      port: 9999
+      logpath: ./data/applogs/xxl-job/jobhandler
+      logretentiondays: 30
+
+# 日志
+logging:
+  level:
+    root: info
+  config: classpath:logback-spring.xml

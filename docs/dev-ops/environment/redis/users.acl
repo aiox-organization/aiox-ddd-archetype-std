@@ -1,0 +1,3 @@
+user default off
+user app on #APP_HASH ~* &* +@connection +@read +@write +@transaction +@pubsub +@scripting -@dangerous +keys +info -script|flush -script|kill -function
+user commander on #ADMIN_HASH ~* &* +@read +@write +@connection +@transaction +@pubsub -@dangerous +info +keys +config|get +client|list +module|list

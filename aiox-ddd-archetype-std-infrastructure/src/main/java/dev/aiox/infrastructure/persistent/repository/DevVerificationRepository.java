@@ -1,0 +1,32 @@
+package dev.aiox.infrastructure.persistent.repository;
+
+import lombok.RequiredArgsConstructor;
+import dev.aiox.domain.verification.repository.VerificationRepository;
+import dev.aiox.infrastructure.persistent.dao.IUserOrderDao;
+import dev.aiox.infrastructure.persistent.po.UserOrderPO;
+import dev.aiox.infrastructure.redis.IRedisService;
+import org.springframework.context.annotation.Profile;
+import org.springframework.stereotype.Repository;
+
+import java.time.Duration;
+import java.util.List;
+
+@Profile("dev")
+@Repository
+@RequiredArgsConstructor
+public class DevVerificationRepository implements VerificationRepository {
+
+    private final IRedisService redis;
+    private final IUserOrderDao orders;
+
+    @Override
+    public String writeAndReadMarker(String key, String marker) {
+        redis.setValue(key, marker, Duration.ofMinutes(5).toMillis());
+        return redis.getValue(key);
+    }
+
+    @Override
+    public List<String> findOrderIds(String userId) {
+        return orders.selectByUserId(userId).stream().map(UserOrderPO::getOrderId).toList();
+    }
+}

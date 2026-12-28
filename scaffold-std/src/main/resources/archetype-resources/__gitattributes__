@@ -1,0 +1,4 @@
+# 挂载进 Linux 容器执行的脚本必须保持 LF 换行
+*.sh text eol=lf
+# Redis ACL 模板由容器内脚本读取，同样需要 LF
+*.acl text eol=lf

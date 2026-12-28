@@ -1,0 +1,56 @@
+# 用本地 environment 运行本应用镜像。start.sh 和 stop.sh 调用此文件。
+# app 与 rocketmq-forward 共用网络：Broker 对外公布的地址是 127.0.0.1（见 broker.conf），
+# 由 rocketmq-forward 把容器内的 127.0.0.1:10911 转发给中间件网络中的 rocketmq。
+services:
+  rocketmq-forward:
+    image: alpine/socat:1.8.0.3
+    command: TCP-LISTEN:10911,bind=127.0.0.1,fork,reuseaddr TCP:rocketmq:10911
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${APP_PORT:-8091}:8091"
+    networks:
+      - environment
+    logging: &logging
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    image: aiox/aiox-ddd-archetype-std-app:1.0-SNAPSHOT
+    container_name: aiox-ddd-archetype-std
+    restart: on-failure
+    network_mode: service:rocketmq-forward
+    depends_on:
+      - rocketmq-forward
+    environment:
+      TZ: PRC
+      SERVER_PORT: 8091
+      SPRING_PROFILES_ACTIVE: prod
+      APP_DB_HOST: mysql
+      APP_DB_PORT: 3306
+      APP_DB_USER: ${APP_DB_USER:?请配置 APP_DB_USER}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?请配置 APP_DB_PASSWORD}
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_USERNAME: app
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?请配置 REDIS_PASSWORD}
+      NACOS_ADDR: nacos:8848
+      ROCKETMQ_NAME_SERVER: rocketmq-namesrv:9876
+      XXL_JOB_ADMIN_ADDRESSES: http://xxl-job-admin:9090/xxl-job-admin
+    volumes:
+      - ./log:/data/log
+    healthcheck:
+      # 仅依赖用 Bash 检查 Spring Boot 端口，无需安装 curl。
+      test: ["CMD", "bash", "-ec", "exec 3<>/dev/tcp/127.0.0.1/8091"]
+      interval: 5s
+      timeout: 3s
+      retries: 24
+      start_period: 30s
+    logging: *logging
+
+# -p 指定独立的应用项目名。自定义中间件项目名时，用 ENV_NETWORK 指定其网络。
+networks:
+  environment:
+    name: ${ENV_NETWORK:-aiox-ddd-archetype-std_my-network}
+    external: true
