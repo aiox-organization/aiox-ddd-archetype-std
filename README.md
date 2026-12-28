@@ -88,21 +88,15 @@ app ──→ trigger ──→ api ──────┐
 
 ## Generating a new project with the archetype
 
-### 1. Install the archetype into your local repository
+Run this in the directory that will hold the new project. Maven downloads the archetype from [Maven Central](https://central.sonatype.com/artifact/dev.aiox/aiox-ddd-archetype-std/1.0), so there is nothing to clone or install first. The example generates `order-service`:
 
 ```shell
-mvn -f scaffold-std/pom.xml clean install
-```
-
-### 2. Generate the project
-
-Run this in the directory that will hold the new project. The example generates `order-service`:
-
-```shell
-mvn -B archetype:generate "-DarchetypeCatalog=local" "-DarchetypeGroupId=dev.aiox" "-DarchetypeArtifactId=aiox-ddd-archetype-std" "-DarchetypeVersion=1.0" "-DgroupId=dev.aiox" "-DartifactId=order-service" "-Dversion=1.0-SNAPSHOT"
+mvn -B org.apache.maven.plugins:maven-archetype-plugin:3.4.1:generate "-DarchetypeGroupId=dev.aiox" "-DarchetypeArtifactId=aiox-ddd-archetype-std" "-DarchetypeVersion=1.0" "-DgroupId=com.example" "-DartifactId=order-service" "-Dversion=1.0-SNAPSHOT" "-Dpackage=com.example.orders"
 cd order-service
 mvn clean package -DskipTests
 ```
+
+To try local changes to the template, install it with `mvn -f scaffold-std/pom.xml clean install` and add `-DarchetypeCatalog=local` to the command above.
 
 | Parameter | Meaning |
 |---|---|
@@ -149,6 +143,19 @@ cd <temporary directory>
 mvn -B archetype:generate "-DarchetypeCatalog=local" "-DarchetypeGroupId=dev.aiox" "-DarchetypeArtifactId=aiox-ddd-archetype-std" "-DarchetypeVersion=1.0" "-DgroupId=demo" "-DartifactId=demo-app" "-Dversion=1.0"
 cd demo-app && mvn clean package -DskipTests
 ```
+
+## Publishing to Maven Central
+
+Publish only `scaffold-std/pom.xml`. Released versions can't be changed or removed, so pick a new version each time and update `archetypeVersion` in the examples. The signing key for `1.0` has the fingerprint `CDD5BEDFB6F108FFC9D760732BB0C632D09C6A91`.
+
+Set up [Maven GPG signing](https://maven.apache.org/plugins/maven-gpg-plugin/sign-mojo.html) with the private key and passphrase kept outside the repository. The `release` profile builds the signed bundle and skips the upload by default:
+
+```shell
+mvn -f scaffold-std/pom.xml -Prelease clean deploy
+jar --create --file scaffold-std/target/central-publishing/aiox-central.zip --no-manifest -C scaffold-std/target/central-staging dev
+```
+
+The second command keeps `/` as the path separator inside the ZIP on Windows. Upload `aiox-central.zip` to the [Central Portal](https://central.sonatype.com/publishing/deployments), then publish manually after validation passes.
 
 ## Development and deployment
 

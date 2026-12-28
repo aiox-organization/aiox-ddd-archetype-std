@@ -1,151 +1,168 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<project xmlns="http://maven.apache.org/POM/4.0.0"
-  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
-  xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
-  <modelVersion>4.0.0</modelVersion>
+<project xmlns="http://maven.apache.org/POM/4.0.0" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
 
-  <groupId>dev.aiox</groupId>
-  <artifactId>aiox-ddd-archetype-std</artifactId>
-  <version>1.0</version>
-  <packaging>maven-archetype</packaging>
+    <groupId>dev.aiox</groupId>
+    <artifactId>aiox-ddd-archetype-std</artifactId>
+    <version>1.0</version>
+    <packaging>maven-archetype</packaging>
 
-  <name>aiox-ddd-archetype-std</name>
-  <description>Aiox standard DDD archetype for Spring Boot</description>
-
-  <properties>
-    <maven.compiler.release>25</maven.compiler.release>
-    <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-    <maven-checksum-plugin.version>1.10</maven-checksum-plugin.version>
-  </properties>
-
-  <build>
-    <extensions>
-      <extension>
-        <groupId>org.apache.maven.archetype</groupId>
-        <artifactId>archetype-packaging</artifactId>
-        <version>3.4.1</version>
-      </extension>
-    </extensions>
-
-    <plugins>
-      <plugin>
-        <groupId>net.nicoulaj.maven.plugins</groupId>
-        <artifactId>checksum-maven-plugin</artifactId>
-        <version>${maven-checksum-plugin.version}</version>
-        <executions>
-          <execution>
-            <id>create-checksums</id>
-            <goals>
-              <goal>artifacts</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-source-plugin</artifactId>
-        <version>3.3.1</version>
-        <executions>
-          <execution>
-            <id>attach-sources</id>
-            <goals>
-              <goal>jar-no-fork</goal>
-            </goals>
-          </execution>
-        </executions>
-      </plugin>
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-javadoc-plugin</artifactId>
-        <version>3.12.0</version>
-        <configuration>
-          <encoding>UTF-8</encoding>
-          <charset>UTF-8</charset>
-          <docencoding>UTF-8</docencoding>
-        </configuration>
-        <executions>
-          <execution>
-            <id>attach-javadocs</id>
-            <goals>
-              <goal>jar</goal>
-            </goals>
-            <configuration>
-              <doclint>none</doclint>
-            </configuration>
-          </execution>
-        </executions>
-      </plugin>
-      <!--            <plugin>-->
-      <!--                <groupId>org.apache.maven.plugins</groupId>-->
-      <!--                <artifactId>maven-gpg-plugin</artifactId>-->
-      <!--                <version>1.5</version>-->
-      <!--                <executions>-->
-      <!--                    <execution>-->
-      <!--                        <id>sign-artifacts</id>-->
-      <!--                        <phase>verify</phase>-->
-      <!--                        <goals>-->
-      <!--                            <goal>sign</goal>-->
-      <!--                        </goals>-->
-      <!--                    </execution>-->
-      <!--                </executions>-->
-      <!--            </plugin>-->
-      <plugin>
-        <groupId>org.apache.maven.plugins</groupId>
-        <artifactId>maven-release-plugin</artifactId>
-        <version>2.5.3</version>
-        <configuration>
-          <autoVersionSubmodules>true</autoVersionSubmodules>
-          <useReleaseProfile>false</useReleaseProfile>
-          <releaseProfiles>release</releaseProfiles>
-          <goals>deploy</goals>
-        </configuration>
-      </plugin>
-    </plugins>
-  </build>
-
-  <!--    <profiles>-->
-  <!--        <profile>-->
-  <!--            <id>release</id>-->
-  <!--            <build>-->
-  <!--                <plugins>-->
-  <!--                    <plugin>-->
-  <!--                        <groupId>org.apache.maven.plugins</groupId>-->
-  <!--                        <artifactId>maven-javadoc-plugin</artifactId>-->
-  <!--                        <version>3.3.1</version> &lt;!&ndash; 使用最新版本 &ndash;&gt;-->
-  <!--                        <executions>-->
-  <!--                            <execution>-->
-  <!--                                <id>attach-javadocs</id>-->
-  <!--                                <goals>-->
-  <!--                                    <goal>jar</goal> &lt;!&ndash; 绑定到 jar 目标 &ndash;&gt;-->
-  <!--                                </goals>-->
-  <!--                            </execution>-->
-  <!--                        </executions>-->
-  <!--                    </plugin>-->
-  <!--                </plugins>-->
-  <!--            </build>-->
-  <!--        </profile>-->
-  <!--    </profiles>-->
-
-  <url>https://github.com/aiox-organization/aiox-ddd-archetype-std</url>
-
-  <developers>
-    <developer>
-      <name>cc</name>
-      <url>https://github.com/aiox-organization</url>
-    </developer>
-  </developers>
-
-  <scm>
+    <name>aiox-ddd-archetype-std</name>
+    <description>Aiox standard DDD archetype for Spring Boot</description>
     <url>https://github.com/aiox-organization/aiox-ddd-archetype-std</url>
-    <connection>scm:git:https://github.com/aiox-organization/aiox-ddd-archetype-std.git</connection>
-    <developerConnection>scm:git:ssh://git@github.com/aiox-organization/aiox-ddd-archetype-std.git</developerConnection>
-  </scm>
 
-  <licenses>
-    <license>
-      <name>Apache License, Version 2.0</name>
-      <url>https://www.apache.org/licenses/LICENSE-2.0</url>
-    </license>
-  </licenses>
+    <properties>
+        <maven.compiler.release>25</maven.compiler.release>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+    </properties>
+
+    <build>
+        <extensions>
+            <extension>
+                <groupId>org.apache.maven.archetype</groupId>
+                <artifactId>archetype-packaging</artifactId>
+                <version>3.4.1</version>
+            </extension>
+        </extensions>
+
+        <resources>
+            <resource>
+                <directory>src/main/resources</directory>
+                <excludes>
+                    <exclude>**/.env</exclude>
+                    <exclude>**/.env.*</exclude>
+                    <exclude>**/*.key</exclude>
+                    <exclude>**/*.pem</exclude>
+                    <exclude>**/*.p12</exclude>
+                    <exclude>**/*.pfx</exclude>
+                    <exclude>**/*.jks</exclude>
+                    <exclude>**/*.keystore</exclude>
+                    <exclude>**/*.dpapi</exclude>
+                    <exclude>**/*private*.asc</exclude>
+                    <exclude>**/settings.xml</exclude>
+                    <exclude>**/settings-security.xml</exclude>
+                    <exclude>**/id_rsa</exclude>
+                    <exclude>**/id_ed25519</exclude>
+                </excludes>
+            </resource>
+            <resource>
+                <directory>src/main/resources</directory>
+                <includes>
+                    <include>archetype-resources/docs/dev-ops/environment/.env.example</include>
+                </includes>
+            </resource>
+        </resources>
+
+        <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-release-plugin</artifactId>
+                <version>2.5.3</version>
+                <configuration>
+                    <autoVersionSubmodules>true</autoVersionSubmodules>
+                    <useReleaseProfile>false</useReleaseProfile>
+                    <releaseProfiles>release</releaseProfiles>
+                    <goals>deploy</goals>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>release</id>
+            <properties>
+                <central.skipUpload>true</central.skipUpload>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-source-plugin</artifactId>
+                        <version>3.3.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-sources</id>
+                                <goals>
+                                    <goal>jar-no-fork</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <!-- The JAR contains templates. Package the generation guide as its documentation. -->
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-jar-plugin</artifactId>
+                        <version>3.5.1</version>
+                        <executions>
+                            <execution>
+                                <id>attach-archetype-docs</id>
+                                <phase>package</phase>
+                                <goals>
+                                    <goal>jar</goal>
+                                </goals>
+                                <configuration>
+                                    <classifier>javadoc</classifier>
+                                    <classesDirectory>${project.basedir}</classesDirectory>
+                                    <includes>
+                                        <include>README.md</include>
+                                    </includes>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.maven.plugins</groupId>
+                        <artifactId>maven-gpg-plugin</artifactId>
+                        <version>3.2.8</version>
+                        <configuration>
+                            <bestPractices>true</bestPractices>
+                        </configuration>
+                        <executions>
+                            <execution>
+                                <id>sign-artifacts</id>
+                                <phase>verify</phase>
+                                <goals>
+                                    <goal>sign</goal>
+                                </goals>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.sonatype.central</groupId>
+                        <artifactId>central-publishing-maven-plugin</artifactId>
+                        <version>0.12.0</version>
+                        <extensions>true</extensions>
+                        <configuration>
+                            <publishingServerId>central</publishingServerId>
+                            <skipUpload>${central.skipUpload}</skipUpload>
+                            <autoPublish>false</autoPublish>
+                            <waitUntil>validated</waitUntil>
+                        </configuration>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
+
+    <developers>
+        <developer>
+            <name>cc</name>
+        </developer>
+    </developers>
+
+    <licenses>
+        <license>
+            <name>Apache License, Version 2.0</name>
+            <url>https://www.apache.org/licenses/LICENSE-2.0</url>
+        </license>
+    </licenses>
+
+    <scm>
+        <connection>scm:git:https://github.com/aiox-organization/aiox-ddd-archetype-std.git</connection>
+        <developerConnection>scm:git:ssh://git@github.com/aiox-organization/aiox-ddd-archetype-std.git</developerConnection>
+        <url>https://github.com/aiox-organization/aiox-ddd-archetype-std</url>
+    </scm>
 
 </project>

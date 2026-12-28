@@ -88,28 +88,22 @@ app ──→ trigger ──→ api ──────┐
 
 ## 使用脚手架生成新工程
 
-### 1. 安装脚手架到本地仓库
+在存放新项目的目录中执行。Maven 会从 [Maven Central](https://central.sonatype.com/artifact/dev.aiox/aiox-ddd-archetype-std/1.0) 下载脚手架，无需先克隆或安装本仓库。示例生成 `order-service`：
 
 ```shell
-mvn -f scaffold-std/pom.xml clean install
-```
-
-### 2. 生成工程
-
-在存放新项目的目录中执行，以下示例生成 `order-service`：
-
-```shell
-mvn -B archetype:generate "-DarchetypeCatalog=local" "-DarchetypeGroupId=dev.aiox" "-DarchetypeArtifactId=aiox-ddd-archetype-std" "-DarchetypeVersion=1.0" "-DgroupId=dev.aiox" "-DartifactId=order-service" "-Dversion=1.0-SNAPSHOT"
+mvn -B org.apache.maven.plugins:maven-archetype-plugin:3.4.1:generate "-DarchetypeGroupId=dev.aiox" "-DarchetypeArtifactId=aiox-ddd-archetype-std" "-DarchetypeVersion=1.0" "-DgroupId=com.example" "-DartifactId=order-service" "-Dversion=1.0-SNAPSHOT" "-Dpackage=com.example.orders"
 cd order-service
 mvn clean package -DskipTests
 ```
+
+要验证对模板的本地改动，先执行 `mvn -f scaffold-std/pom.xml clean install`，再给上面的命令加上 `-DarchetypeCatalog=local`。
 
 | 参数 | 说明 |
 |---|---|
 | `groupId` | 新工程的 groupId |
 | `artifactId` | 新工程名，也是各模块名前缀（`order-service-app`、`order-service-domain`……） |
 | `version` | 新工程版本 |
-| `package` | Java 根包，默认 `dev.aiox`，可用 `-Dpackage=com.example.order` 指定 |
+| `package` | Java 包名，默认 `dev.aiox`，可用 `-Dpackage=com.example.order` 指定 |
 
 ### 3. 生成结果
 
@@ -149,6 +143,19 @@ cd <临时目录>
 mvn -B archetype:generate "-DarchetypeCatalog=local" "-DarchetypeGroupId=dev.aiox" "-DarchetypeArtifactId=aiox-ddd-archetype-std" "-DarchetypeVersion=1.0" "-DgroupId=demo" "-DartifactId=demo-app" "-Dversion=1.0"
 cd demo-app && mvn clean package -DskipTests
 ```
+
+## 发布到 Maven Central
+
+只发布 `scaffold-std/pom.xml`。已发布的版本无法修改或删除，每次发布使用新版本号，并同步更新生成命令中的 `archetypeVersion`。`1.0` 的签名密钥指纹为 `CDD5BEDFB6F108FFC9D760732BB0C632D09C6A91`。
+
+配置好 [Maven GPG 签名](https://maven.apache.org/plugins/maven-gpg-plugin/sign-mojo.html)，私钥和口令保存在仓库外。`release` profile 默认只生成带签名的发布包，跳过上传：
+
+```shell
+mvn -f scaffold-std/pom.xml -Prelease clean deploy
+jar --create --file scaffold-std/target/central-publishing/aiox-central.zip --no-manifest -C scaffold-std/target/central-staging dev
+```
+
+第二条命令保证 ZIP 内的路径使用 `/`，适用于 Windows。把 `aiox-central.zip` 上传到 [Central Portal](https://central.sonatype.com/publishing/deployments)，校验通过后手动确认发布。
 
 ## 开发与部署
 
